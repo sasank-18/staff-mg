@@ -1,0 +1,131 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      String   @default("STAFF") // ADMIN, STAFF
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  employee  Employee?
+}
+
+model Employee {
+  id             String           @id @default(uuid())
+  employeeId     String           @unique // e.g. EMP-001
+  name           String
+  phone          String?
+  designation    String
+  joinDate       DateTime
+  salary         Float
+  status         String           @default("ACTIVE") // ACTIVE, INACTIVE
+  profilePhoto   String?
+  
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String           @unique
+  
+  department     Department       @relation(fields: [departmentId], references: [id])
+  departmentId   String
+  
+  attendances    Attendance[]
+  leaveRequests  LeaveRequest[]
+  tasks          Task[]
+  payrolls       Payroll[]
+  
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model Department {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  code        String     @unique // e.g., HR, ENG, MKT
+  employees   Employee[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Attendance {
+  id         String           @id @default(uuid())
+  date       DateTime         // store date without time or check date
+  status     String           // PRESENT, ABSENT, HALF_DAY
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId String
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@unique([employeeId, date])
+}
+
+model LeaveRequest {
+  id         String      @id @default(uuid())
+  leaveType  String      // e.g. Sick, Casual, Annual
+  startDate  DateTime
+  endDate    DateTime
+  reason     String
+  status     String      @default("PENDING") // PENDING, APPROVED, REJECTED
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  priority    String       @default("MEDIUM") // LOW, MEDIUM, HIGH
+  status      String       @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  dueDate     DateTime
+  employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId  String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Payroll {
+  id         String        @id @default(uuid())
+  month      Int           // 1 to 12
+  year       Int
+  basic      Float
+  bonus      Float         @default(0.0)
+  deduction  Float         @default(0.0)
+  netSalary  Float
+  status     String        @default("UNPAID") // UNPAID, PAID
+  employee   Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId String
+  payments   Payment[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([employeeId, month, year])
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  amount        Float
+  paymentDate   DateTime      @default(now())
+  status        String        @default("SUCCESS") // SUCCESS, FAILED
+  transactionId String        @unique // Fake Razorpay payment id: pay_xxx
+  payroll       Payroll       @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  payrollId     String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  action    String   // e.g., "Logged in", "Created employee", "Processed payroll"
+  details   String?
+  userId    String?  // nullable if system generated
+  userName  String?  // display name of who did it
+  createdAt DateTime @default(now())
+}
